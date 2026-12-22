@@ -5,7 +5,7 @@ CommerceOS is a portfolio commerce demo with a responsive storefront, live produ
 ## Features
 
 - Responsive storefront with product search, category filtering, sorting, wishlist toggles, product detail dialogs, and a client-side shopping bag.
-- API-backed product listing when the CommerceOS API is available, with a clearly labeled local catalogue fallback.
+- Product listing backed by the CommerceOS API, with explicit loading, error, and retry states if the API is unavailable.
 - Checkout supports success, failure, and cancellation simulations. Successful checkouts use the API, database prices, and transaction-backed inventory handling after customer demo sign-in.
 - `/admin` opens an illustrative dashboard preview. Its figures are explicitly labeled as demo data.
 - Netlify SPA routing configuration and a GitHub Actions production build check.
@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-The API defaults to `http://localhost:4100/api`. Start the backend and seed its database to use the live catalogue and checkout. If the API is unavailable, the storefront still runs with its local demo data.
+The app requests `/api` in every environment. Vite proxies that path to `http://localhost:4100` in development. Netlify proxies it to the deployed Render service in production, keeping authentication cookies same-origin.
 
 Build with `npm run build`; serve the result locally with `npm run preview`.
 
@@ -26,13 +26,13 @@ Build with `npm run build`; serve the result locally with `npm run preview`.
 
 | Variable | Purpose | Local default |
 | --- | --- | --- |
-| `VITE_API_URL` | CommerceOS API base URL | `http://localhost:4100/api` |
+| `VITE_API_URL` | CommerceOS API base URL | `/api` |
 
 The API uses an HttpOnly cookie for its short-lived access token. The frontend does not store long-lived credentials in local storage.
 
 ## Hosting
 
-Deploy the `MyPath-web` directory to Netlify as the base directory. `netlify.toml` sets the build command, `dist` publish directory, and SPA fallback. Set `VITE_API_URL` to the deployed API URL with `/api` appended, for example `https://commerceos-api.onrender.com/api`. Configure the backend `FRONTEND_ORIGIN` to the exact deployed Netlify site origin, including `https://` and without a trailing slash. Use a comma-separated allowlist if both a `netlify.app` URL and custom domain should be accepted.
+Deploy the `MyPath-web` directory to Netlify as the base directory. `netlify.toml` sets the build command, `dist` publish directory, API proxy, and SPA fallback. Set the Netlify build environment variable `VITE_API_URL=/api`. The proxy forwards `/api/*` to Render while the browser stays on the Netlify origin. In Render, set `CORS_ORIGINS` to exact allowed origins; include `https://commerceos-vikram.netlify.app` and `http://localhost:5173` separated by a comma.
 
 ## Current scope
 

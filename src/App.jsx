@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { apiRequest } from './services/api';
 import './styles/commerce.css';
-
-const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api';
 
 const products = [
   { id: 'sonic-pro', name: 'Sonic Pro Headphones', category: 'Audio', brand: 'Northstar', price: 249, oldPrice: 299, rating: '4.9', reviews: 128, tag: 'BEST SELLER', color: 'Stone', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=85', description: 'Immersive sound, adaptive noise cancellation, and up to 40 hours of listening in a refined, comfortable design.' },
@@ -72,34 +71,38 @@ function ProductCard({ product, onSelect, onAdd, wished, onWish }) {
 }
 
 function Shop({ query, setQuery, cart, setCart, onCart, wishes, setWishes, wishlistOnly, setWishlistOnly }) {
-  const [catalog, setCatalog] = useState(products);
+  const [catalog, setCatalog] = useState([]);
   const [apiState, setApiState] = useState('loading');
+  const [apiError, setApiError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
   const [category, setCategory] = useState('All products');
   const [sort, setSort] = useState('Featured');
   const [selected, setSelected] = useState(null);
   const [selectedQty, setSelectedQty] = useState(1);
   useEffect(() => {
     const controller = new AbortController();
+    setCatalog([]);
+    setApiState('loading');
+    setApiError('');
     const params = new URLSearchParams({ limit: '48', page: '1' });
     if (category !== 'All products') params.set('category', category);
     if (query.trim()) params.set('q', query.trim());
     if (sort === 'Price: low to high') params.set('sort', 'price_asc');
     if (sort === 'Price: high to low') params.set('sort', 'price_desc');
     if (sort === 'Featured') params.set('sort', 'latest');
-    fetch(`${API_BASE}/products?${params}`, { signal: controller.signal, credentials: 'include' })
-      .then((response) => { if (!response.ok) throw new Error('API unavailable'); return response.json(); })
+    apiRequest(`products?${params}`, { signal: controller.signal })
       .then((payload) => {
         const rows = payload.data || payload;
-        if (Array.isArray(rows) && rows.length) {
+        if (Array.isArray(rows)) {
           const liveRows = rows.map((row) => ({ ...row, price: Math.round(row.priceCents / 100), oldPrice: row.compareAtCents ? Math.round(row.compareAtCents / 100) : null, image: row.imageUrl, rating: '4.8', reviews: 0, color: row.brand }));
           liveRows.forEach((product) => { productCache[product.id] = product; });
           setCatalog(liveRows);
           setApiState('connected');
-        } else { setCatalog([]); setApiState('connected'); }
+        } else { throw new Error('The product API returned an unexpected response.'); }
       })
-      .catch((error) => { if (error.name !== 'AbortError') setApiState('offline'); });
+      .catch((error) => { if (error.name !== 'AbortError') { setCatalog([]); setApiError(error.message || 'Could not load products. Please try again.'); setApiState('error'); } });
     return () => controller.abort();
-  }, [category, query, sort]);
+  }, [category, query, sort, retryCount]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const result = catalog.filter((item) => (category === 'All products' || item.category === category) && (!wishlistOnly || wishes.includes(item.id)) && (!q || `${item.name} ${item.category} ${item.brand}`.toLowerCase().includes(q)));
@@ -123,7 +126,7 @@ function Shop({ query, setQuery, cart, setCart, onCart, wishes, setWishes, wishl
       <section className="collection section-shell" id="collection">
         <div className="section-heading"><div><span className="eyebrow">{wishlistOnly ? 'YOUR SAVED EDIT' : 'THE EDIT'}</span><h2>{wishlistOnly ? 'Things you love.' : 'Things we love.'}</h2><p>{wishlistOnly ? 'Your considered picks, all in one place.' : 'Everyday essentials, elevated in all the right ways.'}</p></div><button className="text-link" onClick={() => { setCategory('All products'); setQuery(''); setWishlistOnly(false); }}>View all products <Icon name="arrow" size={17} /></button></div>
         <div className="catalog-toolbar"><div className="category-tabs" role="tablist" aria-label="Filter by category">{categories.map((item) => <button role="tab" aria-selected={category === item} className={category === item ? 'category-tab chosen' : 'category-tab'} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div><label className="sort-control">Sort by <select value={sort} onChange={(event) => setSort(event.target.value)}><option>Featured</option><option>Price: low to high</option><option>Price: high to low</option><option>Top rated</option></select></label></div>
-        {apiState === 'offline' && <div className="api-note">API is offline. The storefront is using its local demo catalogue.</div>}{apiState === 'loading' && <div className="api-note">Loading the live catalogue…</div>}{shown.length ? <div className="product-grid">{shown.map((product) => <ProductCard key={product.id} product={product} onSelect={openProduct} onAdd={add} wished={wishes.includes(product.id)} onWish={wish} />)}</div> : <div className="empty-state"><span>Nothing in this edit yet.</span><p>Try another search or browse the full collection.</p><button className="button button-dark" onClick={() => { setCategory('All products'); setQuery(''); }}>Browse everything</button></div>}
+        {apiState === 'loading' && <div className="api-note" role="status">Loading products…</div>}{apiState === 'error' && <div className="api-error" role="alert"><strong>Products are unavailable.</strong><p>{apiError}</p><button className="button button-dark" onClick={() => setRetryCount((value) => value + 1)}>Try again</button></div>}{apiState === 'connected' && shown.length > 0 && <div className="product-grid">{shown.map((product) => <ProductCard key={product.id} product={product} onSelect={openProduct} onAdd={add} wished={wishes.includes(product.id)} onWish={wish} />)}</div>}{apiState === 'connected' && shown.length === 0 && <div className="empty-state"><span>Nothing in this edit yet.</span><p>Try another search or browse the full collection.</p><button className="button button-dark" onClick={() => { setCategory('All products'); setQuery(''); setWishlistOnly(false); }}>Browse everything</button></div>}
       </section>
       <section className="story-band" id="story"><div className="story-image"><img src="https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=1200&q=85" alt="A quiet, thoughtfully arranged home interior" loading="lazy" /></div><div className="story-copy"><span className="eyebrow">LESS, BUT LOVELIER</span><h2>Keep the things<br />that make your day.</h2><p>We believe the best objects earn their place. Our small, growing collection is chosen for thoughtful design, lasting quality, and the little details that make everyday feel a bit more yours.</p><a className="text-link" href="#collection">A little about us <Icon name="arrow" size={17} /></a></div></section>
       <section className="newsletter"><span className="eyebrow">A NOTE FROM US</span><h2>Good things, occasionally.</h2><p>New finds and considered ideas, chosen for the everyday.</p><a className="text-link" href="#collection">Explore the latest edit <Icon name="arrow" size={17} /></a></section>
@@ -156,18 +159,18 @@ function Checkout({ cart, setCart, onDone, onBack }) {
     setApiError('');
     if (payment === 'cancelled') { setPlaced(true); return; }
     const idsAreLive = entries.every((item) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.id));
-    if (!idsAreLive) { setPlaced(true); return; }
+    if (!idsAreLive) {
+      setApiError('Your bag contains items that are not connected to the live catalogue. Return to the shop and add current products before checking out.');
+      return;
+    }
     setBusy(true);
     try {
-      const login = await fetch(`${API_BASE}/auth/login`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
-      if (!login.ok) { const payload = await login.json().catch(() => ({})); throw new Error(payload.message || 'Sign in with the seeded customer account to place this order.'); }
-      const response = await fetch(`${API_BASE}/orders/checkout`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ items: entries.map((item) => ({ productId: item.id, quantity: item.qty })), paymentScenario: payment }) });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(Array.isArray(payload.message) ? payload.message.join(', ') : payload.message || 'Checkout could not be completed.');
+      await apiRequest('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      const payload = await apiRequest('orders/checkout', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ items: entries.map((item) => ({ productId: item.id, quantity: item.qty })), paymentScenario: payment }) });
       setOrderId(payload.id);
       if (payload.status === 'PAYMENT_FAILED') setPayment('failure');
       setPlaced(true);
-    } catch (error) { setApiError(error.message || 'Could not reach the CommerceOS API.'); }
+    } catch (error) { setApiError(error.message || 'Checkout could not be completed. Please try again.'); }
     finally { setBusy(false); }
   };
   if (placed) return <main className="checkout-page success-page"><div className="success-mark">{payment === 'success' ? '✓' : '!'}</div><span className="eyebrow">{orderId ? `ORDER ${orderId.slice(0, 8).toUpperCase()}` : 'DEMO CHECKOUT'}</span><h1>{payment === 'success' ? 'You’re all set.' : payment === 'cancelled' ? 'Checkout cancelled.' : 'Payment didn’t go through.'}</h1><p>{payment === 'success' ? 'Your order is confirmed. We’ll send your delivery details shortly.' : payment === 'failure' && orderId ? 'The simulated payment failed. Inventory was left unchanged.' : 'No order was placed and your bag is still saved.'}</p><button className="button button-dark" onClick={() => { if (payment === 'success') setCart({}); onDone(); }}>Back to the shop <Icon name="arrow" size={18} /></button></main>;

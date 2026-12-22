@@ -2,6 +2,15 @@
   command = "npm ci && npm run build"
   publish = "dist"
 
+[build.environment]
+  VITE_API_URL = "/api"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://commerceos-api-p2q7.onrender.com/api/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
