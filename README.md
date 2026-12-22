@@ -26,13 +26,13 @@ Build with `npm run build`; serve the result locally with `npm run preview`.
 
 | Variable | Purpose | Local default |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | CommerceOS API base URL | `http://localhost:4100/api` |
+| `VITE_API_URL` | CommerceOS API base URL | `http://localhost:4100/api` |
 
 The API uses an HttpOnly cookie for its short-lived access token. The frontend does not store long-lived credentials in local storage.
 
 ## Hosting
 
-Deploy this repository to Netlify with its repository root as the base directory. `netlify.toml` sets the build and SPA fallback. Set `VITE_API_BASE_URL` to the deployed API URL with `/api` appended. Configure the backend `FRONTEND_ORIGIN` to the exact deployed site origin.
+Deploy the `MyPath-web` directory to Netlify as the base directory. `netlify.toml` sets the build command, `dist` publish directory, and SPA fallback. Set `VITE_API_URL` to the deployed API URL with `/api` appended, for example `https://commerceos-api.onrender.com/api`. Configure the backend `FRONTEND_ORIGIN` to the exact deployed Netlify site origin, including `https://` and without a trailing slash. Use a comma-separated allowlist if both a `netlify.app` URL and custom domain should be accepted.
 
 ## Current scope
 

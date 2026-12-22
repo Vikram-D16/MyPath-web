@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import './styles/commerce.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api';
 
 const products = [
   { id: 'sonic-pro', name: 'Sonic Pro Headphones', category: 'Audio', brand: 'Northstar', price: 249, oldPrice: 299, rating: '4.9', reviews: 128, tag: 'BEST SELLER', color: 'Stone', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=85', description: 'Immersive sound, adaptive noise cancellation, and up to 40 hours of listening in a refined, comfortable design.' },
